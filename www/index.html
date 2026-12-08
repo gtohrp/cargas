@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cargas – controle de treino</title>
+<meta name="claude:search" content="App de celular para controlar as cargas usadas na academia. A pessoa cadastra exercícios por treino (A, B, C), registra peso e repetições de cada série e acompanha histórico, evolução e recorde pessoal. Visual limpo com números grandes e cores inspiradas em anilhas olímpicas. Parecido com um diário de treino ou log de musculação.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#E6E9EC;--card:#FFFFFF;--ink:#1A1F24;--mute:#5E6872;--line:#CBD1D7;--red:#C8102E;--blue:#1F4FA8;--green:#2E7D32;--yellow:#E0A800;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15191D;--card:#20262C;--ink:#EEF1F4;--mute:#9AA4AE;--line:#343C44;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15191D;--card:#20262C;--ink:#EEF1F4;--mute:#9AA4AE;--line:#343C44;color-scheme:dark}
+*{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+h1,h2,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;margin:0}
+h1{font-size:2.4rem;line-height:1}
+h2{font-size:1.5rem;margin:24px 0 8px}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin:16px 0}
+.tab{flex:none;border:2px solid var(--ink);background:none;color:var(--ink);font:700 1.1rem "Barlow Condensed",sans-serif;padding:6px 16px;border-radius:999px}
+.tab.on{background:var(--ink);color:var(--bg)}
+.ex{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);color:var(--ink);border:0;border-left:6px solid var(--blue);padding:14px;margin-bottom:8px;border-radius:6px;font:inherit}
+.ex .num{margin-left:auto;font-size:1.6rem}
+.ex small{display:block;color:var(--mute)}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;width:100%}
+.row{display:flex;gap:8px}
+.btn{font:600 1rem Barlow,sans-serif;border:0;border-radius:6px;padding:12px 16px;background:var(--red);color:#fff;white-space:nowrap}
+.ghost{background:none;color:var(--mute);border:1px solid var(--line)}
+.stats{display:flex;gap:24px;margin:12px 0}
+.stats .num{font-size:2.6rem;line-height:1}
+.stats span{color:var(--mute);font-size:.9rem}
+.log{list-style:none;padding:0;margin:0}
+.log li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.log .num{font-size:1.3rem}
+.up{color:var(--green)}.down{color:var(--red)}
+.del{margin-left:auto;background:none;border:0;color:var(--mute);font-size:1.2rem;padding:4px 8px}
+.empty{color:var(--mute);padding:16px 0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const K='cargas-v1';
+let db={treinos:['A','B','C'],ex:[],sets:[]},cur='A',open=null;
+try{const s=localStorage.getItem(K);if(s)db=JSON.parse(s)}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtD=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
+const setsOf=id=>db.sets.filter(s=>s.ex===id).sort((a,b)=>b.t-a.t);
+
+function home(){
+  const list=db.ex.filter(e=>e.tr===cur);
+  $('#app').innerHTML=`<h1>Cargas</h1>
+  <div class="tabs">${db.treinos.map(t=>`<button class="tab ${t===cur?'on':''}" data-t="${t}">Treino ${t}</button>`).join('')}<button class="tab" id="addT">+</button></div>
+  ${list.length?list.map(e=>{const s=setsOf(e.id)[0];return`<button class="ex" data-e="${e.id}"><div>${esc(e.nome)}<small>${s?'Última: '+fmtD(s.t):'Sem registros'}</small></div><span class="num">${s?s.kg+' kg':'–'}</span></button>`}).join(''):'<p class="empty">Nenhum exercício neste treino. Adicione o primeiro abaixo.</p>'}
+  <div class="row" style="margin-top:12px"><input id="nome" placeholder="Ex.: Supino reto"><button class="btn" id="addE">Adicionar</button></div>`;
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{cur=b.dataset.t;home()});
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{open=b.dataset.e;detail()});
+  $('#addT').onclick=()=>{const n=String.fromCharCode(65+db.treinos.length);db.treinos.push(n);cur=n;save();home()};
+  $('#addE').onclick=()=>{const n=$('#nome').value.trim();if(!n)return;db.ex.push({id:Date.now()+'',nome:n,tr:cur});save();home()};
+}
+
+function detail(){
+  const e=db.ex.find(x=>x.id===open),ss=setsOf(open);
+  const pr=ss.reduce((m,s)=>Math.max(m,s.kg),0),last=ss[0];
+  $('#app').innerHTML=`<button class="btn ghost" id="back">Voltar</button>
+  <h2 style="font-size:2rem">${esc(e.nome)}</h2>
+  <div class="stats"><div><div class="num">${last?last.kg:'–'}</div><span>última carga (kg)</span></div><div><div class="num">${pr||'–'}</div><span>recorde (kg)</span></div></div>
+  <div class="row"><input id="kg" type="number" inputmode="decimal" placeholder="kg" value="${last?last.kg:''}"><input id="rep" type="number" inputmode="numeric" placeholder="reps" value="${last?last.rep:''}"><button class="btn" id="reg">Registrar série</button></div>
+  <h2>Histórico</h2>
+  ${ss.length?`<ul class="log">${ss.map((s,i)=>{const p=ss[i+1],d=p?s.kg-p.kg:0;return`<li><span>${fmtD(s.t)}</span><span class="num">${s.kg} kg × ${s.rep}</span>${d?`<span class="${d>0?'up':'down'}">${d>0?'+':''}${d}</span>`:''}<button class="del" data-d="${s.t}" aria-label="Apagar série">×</button></li>`}).join('')}</ul>`:'<p class="empty">Registre a primeira série para começar o histórico.</p>'}
+  <button class="btn ghost" id="rm" style="margin-top:24px">Excluir exercício</button>`;
+  $('#back').onclick=home;
+  $('#reg').onclick=()=>{const kg=parseFloat($('#kg').value),rep=parseInt($('#rep').value);if(!(kg>=0)||!(rep>0))return;db.sets.push({ex:open,kg,rep,t:Date.now()});save();detail()};
+  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{db.sets=db.sets.filter(s=>!(s.ex===open&&s.t==b.dataset.d));save();detail()});
+  $('#rm').onclick=()=>{const b=$('#rm');if(b.dataset.ok){db.ex=db.ex.filter(x=>x.id!==open);db.sets=db.sets.filter(s=>s.ex!==open);save();home()}else{b.dataset.ok=1;b.textContent='Toque de novo para confirmar'}};
+}
+home();
+</script>
+</body>
+</html>
